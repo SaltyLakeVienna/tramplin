@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>Sprungfeld-Timer</title>
+<style>
+  :root{
+    --bg:#0B1220;
+    --panel:#111B2E;
+    --panel2:#0E1729;
+    --line:#22304A;
+    --text:#F4F7FB;
+    --muted:#8493AC;
+    --frei:#33D17E;
+    --bereit:#F4C542;
+    --prep:#FFA23C;
+    --lauft:#3B9EF2;
+    --um:#FF4D5E;
+    --violet:#B48CFF;
+    --radius:18px;
+    font-size:16px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, #16233d 0%, transparent 60%),
+      radial-gradient(1000px 700px at 110% 10%, #14213a 0%, transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-user-select:none; user-select:none;
+    overflow-x:hidden;
+  }
+  .num{font-family:"Arial Black","Helvetica Neue",Arial,sans-serif; font-variant-numeric:tabular-nums; font-weight:900;}
+
+  /* ---------- Header ---------- */
+  header{
+    display:flex; align-items:center; gap:14px;
+    padding:14px 18px; border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#0E1830,#0B1425);
+    flex-wrap:wrap;
+  }
+  .brand{display:flex; align-items:baseline; gap:10px; margin-right:auto;}
+  .brand .dot{width:11px;height:11px;border-radius:50%;background:var(--lauft); box-shadow:0 0 12px var(--lauft);}
+  .brand h1{font-size:1.15rem; margin:0; letter-spacing:.5px; font-weight:800;}
+  .brand .sub{color:var(--muted); font-size:.75rem;}
+  .clock{font-family:inherit; font-variant-numeric:tabular-nums; font-weight:800; font-size:1.1rem; color:var(--muted); min-width:70px; text-align:right;}
+
+  .modebar{
+    display:flex; gap:6px; background:var(--panel2); padding:5px; border-radius:14px; border:1px solid var(--line);
+  }
+  .modebar button{
+    border:none; background:transparent; color:var(--muted); font-weight:700; font-size:.78rem;
+    padding:9px 12px; border-radius:10px; cursor:pointer; letter-spacing:.3px;
+  }
+  .modebar button.active{background:var(--lauft); color:#04101f;}
+
+  .auto-toggle-wrap{display:flex; align-items:center; gap:9px; background:var(--panel2); padding:7px 12px; border-radius:14px; border:1px solid var(--line);}
+  .toggle-label{font-size:.78rem; font-weight:700; color:var(--muted); letter-spacing:.2px;}
+  .switch{position:relative; display:inline-block; width:50px; height:28px; flex-shrink:0;}
+  .switch input{opacity:0; width:0; height:0;}
+  .slider-track{position:absolute; cursor:pointer; inset:0; background:#2a3a58; border-radius:999px; transition:.2s;}
+  .slider-track:before{content:''; position:absolute; height:22px; width:22px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.2s;}
+  .switch input:checked + .slider-track{background:var(--frei);}
+  .switch input:checked + .slider-track:before{transform:translateX(22px);}
+
+  .iconbtn{
+    border:1px solid var(--line); background:var(--panel2); color:var(--text);
+    width:42px; height:42px; border-radius:12px; font-size:1.1rem; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .iconbtn.off{color:var(--muted); border-color:var(--line);}
+  .iconbtn.on{border-color:var(--lauft); color:var(--lauft);}
+
+  /* ---------- Settings strip ---------- */
+  .settings{
+    display:flex; gap:22px; align-items:center; flex-wrap:wrap;
+    padding:10px 18px; background:var(--panel2); border-bottom:1px solid var(--line);
+    font-size:.82rem; color:var(--muted);
+  }
+  .settings .field-set{display:flex; align-items:center; gap:8px;}
+  .settings input[type=number]{
+    width:56px; background:var(--panel); border:1px solid var(--line); color:var(--text);
+    border-radius:8px; padding:6px 8px; font-weight:800; text-align:center; font-size:.85rem;
+  }
+  .settings input[type=range]{width:80px; accent-color:var(--violet);}
+  .settings .rangeval{width:30px; font-weight:800; color:var(--text); font-size:.78rem; text-align:center;}
+  .testvoice-btn{
+    border:1px solid var(--violet); background:transparent; color:var(--violet); font-weight:800;
+    font-size:.76rem; padding:8px 12px; border-radius:10px; cursor:pointer;
+  }
+  .testvoice-btn:active{background:var(--violet); color:#1c0f33;}
+  .jingle-select{
+    background:var(--panel); border:1px solid var(--line); color:var(--text);
+    border-radius:8px; padding:6px 8px; font-weight:700; font-size:.8rem;
+  }
+  .settings .hint{color:var(--muted); font-size:.75rem;}
+  .bulkbtns{display:flex; gap:8px; margin-left:auto;}
+  .bulkbtns button{
+    border:none; border-radius:10px; padding:8px 14px; font-weight:800; font-size:.78rem; cursor:pointer;
+  }
+  .btn-startall{background:var(--frei); color:#04150c;}
+  .btn-stopall{background:var(--um); color:#210306;}
+
+  /* ---------- Layout ---------- */
+  .layout{
+    display:flex; align-items:flex-start; gap:16px;
+    padding:16px 16px 84px;
+  }
+  .layout > .fields-grid{ flex:1 1 0%; min-width:0; }
+  .layout > .waitlist{ flex:0 0 300px; width:300px; }
+  @media (max-width:880px){
+    .layout{flex-direction:column;}
+    .layout > .waitlist{width:100%; flex-basis:auto;}
+  }
+
+  .fields-grid{
+    display:flex; flex-direction:column; gap:18px;
+  }
+  .field-side-label{
+    font-size:.72rem; letter-spacing:1.5px; color:var(--muted); font-weight:800;
+    display:flex; align-items:center; gap:8px;
+  }
+  .field-side-label:before, .field-side-label:after{content:''; flex:1; height:1px; background:var(--line);}
+  .side-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:14px;}
+  @media (max-width:880px){ .side-grid{grid-template-columns:repeat(2,1fr);} }
+  @media (max-width:460px){ .side-grid{grid-template-columns:1fr;} }
+
+  /* ---------- Field card ---------- */
+  .card{
+    position:relative; background:linear-gradient(180deg,var(--panel),var(--panel2));
+    border:1px solid var(--line); border-radius:var(--radius); padding:14px;
+    min-height:230px; display:flex; flex-direction:column; gap:10px;
+    transition:box-shadow .25s, border-color .25s;
+  }
+  .card.st-FREI{border-color:#1c2b45;}
+  .card.st-BEREIT{
+    border-color:var(--bereit);
+  }
+  .card.justdone{
+    animation:pulseBereit 1.6s ease-in-out infinite;
+    border-color:var(--bereit) !important;
+  }
+  @keyframes pulseBereit{
+    0%,100%{box-shadow:0 0 0 1px var(--bereit) inset;}
+    50%{box-shadow:0 0 16px 2px var(--bereit);}
+  }
+  .card.justdone .btn-start{
+    font-size:1rem; padding:13px 6px;
+  }
+  .btn-repeat-big{
+    width:100%; border:none; background:var(--bereit); color:#2b1d00;
+    font-weight:900; font-size:.88rem; letter-spacing:.3px; padding:12px 6px;
+    border-radius:10px; cursor:pointer;
+  }
+  .btn-repeat-big:active{filter:brightness(1.1);}
+  .card.st-VORBEREITUNG{border-color:var(--prep); box-shadow:0 0 0 1px var(--prep) inset;}
+  .card.st-LAEUFT{border-color:var(--lauft); box-shadow:0 0 0 1px var(--lauft) inset;}
+  .card.paused{opacity:.7; border-style:dashed;}
+  .card.paused .status-pill{background:#2a2f3d !important; color:#c7cede !important;}
+  .card.flash{animation:flashcard 1s ease-in-out 4;}
+  @keyframes flashcard{
+    0%,100%{background:linear-gradient(180deg,var(--panel),var(--panel2)); border-color:var(--um);}
+    50%{background:linear-gradient(180deg,#3a0f16,#210308); border-color:var(--um);}
+  }
+
+  .card-top{display:flex; justify-content:space-between; align-items:flex-start;}
+  .feld-label{font-size:.72rem; letter-spacing:1.5px; color:var(--muted); font-weight:800;}
+  .status-pill{
+    font-size:.65rem; font-weight:800; letter-spacing:.5px; padding:4px 9px; border-radius:20px;
+    text-transform:uppercase;
+  }
+  .st-FREI .status-pill{background:#16233b; color:var(--muted);}
+  .st-BEREIT .status-pill{background:#3a3013; color:var(--bereit);}
+  .st-VORBEREITUNG .status-pill{background:#3a2510; color:var(--prep);}
+  .st-LAEUFT .status-pill{background:#0f2c47; color:var(--lauft);}
+  .reset-x{background:none; border:none; color:var(--muted); font-size:1rem; cursor:pointer; padding:2px 6px;}
+  .card-icons{position:absolute; top:6px; right:6px; display:flex; gap:2px;}
+  .repeat-x{background:none; border:none; color:var(--prep); font-size:1.05rem; cursor:pointer; padding:2px 6px;}
+  .power-btn{background:none; border:none; color:#4b5b78; font-size:1rem; cursor:pointer; padding:2px 6px;}
+
+  .card.inactive{
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;
+    min-height:230px; opacity:.55; background:repeating-linear-gradient(135deg,#0d1424,#0d1424 10px,#0a0f1c 10px,#0a0f1c 20px);
+    border:1px dashed #2a3a58;
+  }
+  .card.inactive .card-top{width:100%; opacity:.8;}
+  .card.inactive .status-pill{background:#1a2233; color:#5b6b87;}
+  .card.inactive .inactive-msg{color:var(--muted); font-size:.85rem; font-weight:700;}
+  .card.inactive .power-btn.power-on{
+    background:var(--panel2); border:1px solid var(--line); color:var(--frei); font-weight:800;
+    font-size:.8rem; padding:9px 14px; border-radius:10px;
+  }
+
+  .correction-row{display:flex; gap:6px;}
+  .btn-correct{
+    flex:0 0 58px; border:1px solid var(--line); background:var(--panel2); color:var(--text);
+    font-weight:800; font-size:.76rem; padding:8px 4px; border-radius:10px; cursor:pointer;
+  }
+  .btn-correct:active{background:#22314f;}
+  .correction-row .btn-extend{flex:1;}
+
+  .ring-wrap{
+    position:relative; width:118px; height:118px; margin:2px auto; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .ring{
+    position:absolute; inset:0; border-radius:50%;
+    background:conic-gradient(var(--ring-color,#2a3a58) calc(var(--pct,0)*1%), #182338 0);
+    -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
+            mask:radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
+  }
+  .ring-flat{position:absolute; inset:0; border-radius:50%; border:9px solid #182338;}
+  .timer-num{font-size:1.55rem; z-index:1;}
+  .timer-num.overtime{color:var(--um); animation:pulseover 1s ease-in-out infinite;}
+  @keyframes pulseover{0%,100%{opacity:1;} 50%{opacity:.5;}}
+
+  .name-area{text-align:center; min-height:26px;}
+  .name-area .name-text{font-weight:800; font-size:.98rem;}
+  .name-area .placeholder{color:var(--muted); font-weight:600; font-size:.85rem;}
+  .name-area input{
+    width:90%; text-align:center; background:var(--panel2); border:1px solid var(--lauft);
+    color:var(--text); border-radius:8px; padding:6px; font-weight:700; font-size:.9rem;
+  }
+
+  .card-actions{display:flex; gap:8px; margin-top:auto;}
+  .card-actions button{
+    flex:1; border:none; border-radius:10px; padding:11px 6px; font-weight:800; font-size:.85rem; cursor:pointer;
+  }
+  .btn-start{background:var(--frei); color:#04150c;}
+  .btn-pause{background:var(--prep); color:#2b1400;}
+  .btn-stop{background:var(--um); color:#210306;}
+  .btn-extend{
+    width:100%; border:1px dashed var(--violet); background:transparent; color:var(--violet);
+    font-weight:800; font-size:.78rem; padding:8px 6px; border-radius:10px; cursor:pointer;
+  }
+  .btn-extend:active{background:var(--violet); color:#1c0f33;}
+  .btn-skip{
+    width:100%; border:1px dashed var(--prep); background:transparent; color:var(--prep);
+    font-weight:800; font-size:.78rem; padding:9px 6px; border-radius:10px; cursor:pointer;
+  }
+  .btn-skip:active{background:var(--prep); color:#2b1400;}
+  .btn-disabled{background:#1a2740; color:#4b5b78;}
+
+  /* ---------- Waitlist ---------- */
+  .waitlist{
+    background:linear-gradient(180deg,var(--panel),var(--panel2)); border:1px solid var(--line);
+    border-radius:var(--radius); padding:14px; display:flex; flex-direction:column; gap:10px;
+  }
+  .waitlist h2{margin:0; font-size:.85rem; letter-spacing:1px; color:var(--violet); display:flex; align-items:center; gap:6px;}
+  .waitlist-add{display:flex; gap:6px;}
+  .waitlist-add input{
+    flex:1; background:var(--panel2); border:1px solid var(--line); color:var(--text);
+    border-radius:10px; padding:10px; font-size:.9rem; font-weight:600;
+  }
+  .waitlist-add button{
+    background:var(--violet); color:#1c0f33; border:none; border-radius:10px; padding:0 14px; font-weight:900; font-size:1rem;
+  }
+  .wl-list{display:flex; flex-direction:column; gap:6px; max-height:520px; overflow-y:auto;}
+  .wl-row{
+    display:flex; align-items:center; gap:6px; background:var(--panel2); border:1px solid var(--line);
+    border-radius:10px; padding:8px 10px; cursor:pointer;
+  }
+  .wl-row.selected{border-color:var(--violet); box-shadow:0 0 0 1px var(--violet) inset;}
+  .wl-pos{font-size:.7rem; color:var(--muted); font-weight:800; width:18px;}
+  .wl-name{flex:1; font-weight:700; font-size:.9rem;}
+  .wl-btn{background:none; border:none; color:var(--muted); font-size:.9rem; padding:2px 5px; cursor:pointer;}
+  .wl-btn:hover{color:var(--text);}
+  .wl-empty{color:var(--muted); font-size:.82rem; text-align:center; padding:14px 4px;}
+  .wl-wait{
+    font-size:.68rem; font-weight:800; color:var(--violet); background:#20123a;
+    padding:3px 7px; border-radius:8px; white-space:nowrap;
+  }
+  .wl-hint{font-size:.72rem; color:var(--muted); line-height:1.4;}
+
+  .banner{
+    display:none; margin:0 18px 12px; padding:10px 14px; border-radius:12px;
+    background:#1c2740; border:1px solid var(--line); color:var(--muted); font-size:.78rem;
+  }
+  .banner.show{display:block;}
+
+  .announce-bar{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    padding:10px 18px; background:#171025; border-bottom:1px solid var(--line);
+  }
+  .announce-bar .ann-label{font-size:.72rem; letter-spacing:1px; color:var(--violet); font-weight:800; margin-right:4px;}
+  .ann-btn{
+    border:1px solid #4a3470; background:#2a1c46; color:#e9defc; font-weight:800; font-size:.78rem;
+    padding:10px 16px; border-radius:12px; cursor:pointer; letter-spacing:.2px;
+  }
+  .ann-btn:active{background:var(--violet); color:#1c0f33;}
+
+  .couple-bar{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    padding:10px 18px; background:#0f2418; border-bottom:1px solid var(--line);
+  }
+  .couple-bar .ann-label{font-size:.72rem; letter-spacing:1px; color:var(--frei); font-weight:800; margin-right:4px;}
+  .couple-toggle{
+    border:1px solid #235c3c; background:#132e1f; color:#8ee6b3; font-weight:800; font-size:.78rem;
+    padding:9px 14px; border-radius:10px; cursor:pointer;
+  }
+  .couple-toggle.active{background:var(--frei); color:#04150c; border-color:var(--frei);}
+  .couple-hint{font-size:.72rem; color:var(--muted);}
+  .couple-confirm{display:flex; align-items:center; gap:8px;}
+  .couple-count{font-size:.78rem; font-weight:800; color:var(--frei);}
+  .couple-apply{border:none; background:var(--frei); color:#04150c; font-weight:800; font-size:.78rem; padding:9px 14px; border-radius:10px; cursor:pointer;}
+  .couple-cancel{border:1px solid var(--line); background:transparent; color:var(--muted); font-weight:700; font-size:.78rem; padding:9px 14px; border-radius:10px; cursor:pointer;}
+  .couple-resetall{border:1px solid var(--line); background:transparent; color:var(--muted); font-weight:700; font-size:.72rem; padding:8px 12px; border-radius:10px; cursor:pointer; margin-left:auto;}
+
+  .couple-fab{
+    position:fixed; left:0; right:0; bottom:0; z-index:80;
+    display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+    background:#132e1f; border-top:2px solid var(--frei); padding:12px 18px;
+    box-shadow:0 -6px 24px rgba(0,0,0,.45);
+  }
+  .couple-fab-label{font-weight:800; font-size:.85rem; color:#8ee6b3;}
+  .couple-fab-start{
+    border:none; background:var(--frei); color:#04150c; font-weight:900; font-size:.85rem;
+    padding:10px 16px; border-radius:10px; cursor:pointer; margin-left:auto;
+  }
+  .couple-fab-cancel{
+    border:1px solid var(--line); background:transparent; color:var(--muted); font-weight:800;
+    font-size:.9rem; width:38px; height:38px; border-radius:10px; cursor:pointer;
+  }
+
+  .couple-icon{background:none; border:none; color:#4b5b78; font-size:1rem; cursor:pointer; padding:2px 6px;}
+  .couple-icon.selected{color:var(--violet);}
+  .card.selecting{border-color:var(--violet) !important; box-shadow:0 0 0 1px var(--violet) inset !important;}
+
+  .weather-bar{
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    padding:8px 18px; background:#0e2436; border-bottom:1px solid var(--line);
+    font-size:.82rem;
+  }
+  .weather-now{font-weight:800; color:var(--text); white-space:nowrap;}
+  .weather-alert{
+    font-weight:800; font-size:.78rem; padding:4px 10px; border-radius:20px;
+    background:#3a1414; color:#ff9b9b; border:1px solid #6b2323; white-space:nowrap;
+  }
+  .weather-hours{display:flex; gap:10px; overflow-x:auto; flex:1;}
+  .weather-hour{
+    display:flex; flex-direction:column; align-items:center; gap:1px;
+    font-size:.7rem; color:var(--muted); min-width:34px; flex-shrink:0;
+  }
+  .weather-hour .wh-icon{font-size:1rem;}
+  .weather-hour .wh-temp{font-weight:800; color:var(--text);}
+  .weather-hour.wh-alert .wh-temp{color:#ff9b9b;}
+
+  .couple-badge{
+    font-size:.68rem; font-weight:800; color:var(--violet); text-align:center;
+    background:#20123a; border:1px solid var(--violet); border-radius:8px; padding:3px 6px; margin:-2px 0 2px;
+  }
+  .card.coupled{border-color:var(--violet) !important; box-shadow:0 0 0 1px var(--violet) inset !important;}
+</style>
+</head>
+<body>
+<script>
+window.onerror = function(msg, src, line, col, err){
+  var el = document.createElement('div');
+  el.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#3a0f14;color:#ff9b9b;padding:14px;font-family:sans-serif;font-size:13px;white-space:pre-wrap;border-bottom:3px solid #ff4d5e;';
+  el.textContent = 'Fehler beim Laden der App: ' + msg + ' (Zeile ' + line + ')\n\nBitte Screenshot hiervon an Claude schicken.';
+  if(document.body){ document.body.insertBefore(el, document.body.firstChild); }
+  else { window.addEventListener('DOMContentLoaded', function(){ document.body.insertBefore(el, document.body.firstChild); }); }
+  return false;
+};
+// Jeden Event-Listener automatisch absichern: ein Fehler in einem Handler
+// darf nie andere Buttons/Handler auf der Seite lahmlegen (iOS-Safari-Härtung).
+(function(){
+  try{
+    var origAdd = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function(type, listener, options){
+      var safeListener = listener;
+      if(typeof listener === 'function'){
+        safeListener = function(e){
+          try{ return listener.call(this, e); }
+          catch(err){ console.warn('Event handler error (' + type + '):', err); }
+        };
+      }
+      return origAdd.call(this, type, safeListener, options);
+    };
+  }catch(e){ console.warn('addEventListener-Wrapper fehlgeschlagen:', e); }
+})();
+</script>
+
+<header>
+  <div class="brand">
+    <span class="dot" id="liveDot"></span>
+    <div>
+      <h1>SPRUNGFELD&nbsp;TIMER</h1>
+      <div class="sub">6 Felder · Warteliste</div>
+    </div>
+  </div>
+  <div class="clock" id="clock">--:--</div>
+  <div class="auto-toggle-wrap">
+    <span class="toggle-label" id="toggleLabelManuell">✋ Manuell</span>
+    <label class="switch">
+      <input type="checkbox" id="autoModeToggle" checked>
+      <span class="slider-track"></span>
+    </label>
+    <span class="toggle-label" id="toggleLabelAuto">🔁 Automatik</span>
+  </div>
+  <button class="iconbtn on" id="soundBtn" title="Ansage an/aus">🔊</button>
+</header>
+
+<div class="weather-bar" id="weatherBar">
+  <span class="weather-now" id="weatherNow">🌤 Wetter wird geladen…</span>
+  <span class="weather-alert" id="weatherAlert" style="display:none;"></span>
+  <div class="weather-hours" id="weatherHours"></div>
+</div>
+
+<div class="settings" id="settingsBar">
+  <div class="field-set">
+    <span>Vorbereitung</span>
+    <input type="number" id="prepInput" min="0" max="120" value="15">
+    <span>Sek.</span>
+  </div>
+  <div class="field-set" id="autoDurSet">
+    <span>Spielzeit</span>
+    <input type="number" id="autoDurInput" min="1" max="60" value="8">
+    <span>Min.</span>
+  </div>
+  <div class="field-set">
+    <span>Pause vor Neustart</span>
+    <input type="number" id="restartDelayInput" min="2" max="180" value="60">
+    <span>Sek.</span>
+  </div>
+  <span class="hint" id="modeHint"></span>
+  <div class="field-set">
+    <span>Tonhöhe</span>
+    <input type="range" id="pitchInput" min="0.8" max="2.0" step="0.05" value="1.25">
+    <span class="rangeval" id="pitchVal">1.25</span>
+  </div>
+  <div class="field-set">
+    <span>Tempo</span>
+    <input type="range" id="rateInput" min="0.7" max="1.3" step="0.05" value="1.02">
+    <span class="rangeval" id="rateVal">1.02</span>
+  </div>
+  <button class="testvoice-btn" id="testVoiceBtn">🔊 Stimme testen</button>
+  <div class="field-set">
+    <span>Klingelton</span>
+    <select id="jingleSelect" class="jingle-select">
+      <option value="weihnacht">🔔 Weihnachtsglöckchen</option>
+      <option value="wecker">⏰ Wecker</option>
+      <option value="glocke">🔕 Sanfte Glocke</option>
+      <option value="xylophon">🎹 Xylophon</option>
+      <option value="tuerglocke">🚪 Türglocke (Ding-Dong)</option>
+      <option value="retro">🎮 Retro-Spiel</option>
+      <option value="kirchenglocke">⛪ Kirchenglocke</option>
+      <option value="fanfare">🎉 Fanfare</option>
+    </select>
+    <button class="testvoice-btn" id="testJingleBtn">▶ Ton testen</button>
+  </div>
+</div>
+
+<div class="announce-bar">
+  <span class="ann-label">📢 DURCHSAGE</span>
+  <button class="ann-btn" id="annNoJump">🚫 Nicht von Feld zu Feld springen</button>
+  <button class="ann-btn" id="annStay">📍 Bitte auf zugewiesenem Feld bleiben</button>
+</div>
+
+<div class="layout">
+  <div class="fields-grid" id="fieldsGrid"></div>
+
+  <div class="waitlist">
+    <h2>⏳ WARTELISTE</h2>
+    <div class="waitlist-add">
+      <input type="text" id="wlInput" placeholder="Name eingeben…" maxlength="30">
+      <button id="wlAddBtn">+</button>
+    </div>
+    <div class="wl-list" id="wlList"></div>
+    <div class="wl-hint">Antippen = auswählen, dann auf ein freies Feld tippen um manuell zuzuweisen.</div>
+  </div>
+</div>
+
+<div class="couple-fab" id="coupleFab" style="display:none;">
+  <span class="couple-fab-label">🔗 <span id="coupleFabCount">0</span> Felder ausgewählt</span>
+  <button class="couple-fab-start" id="coupleFabStart">▶ Gemeinsam starten</button>
+  <button class="couple-fab-cancel" id="coupleFabCancel">✕</button>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const FIELD_COUNT = 6;
+  const COUPLE_COLORS = ['#B48CFF', '#4DD9E8', '#FF6FA5', '#FFD24D'];
+  const state = {
+    autoMode: true,
+    prepSec: 15,
+    autoDurSec: 8*60,
+    autoRestartDelaySec: 60,
+    coupleColorIndex: 0,
+    jingleStyle: 'weihnacht',
+    soundOn: true,
+    pitch: 1.25,
+    rate: 1.02,
+    selectedWlIndex: null,
+    coupleSelection: new Set(),
+    fields: [],
+    waitlist: [] // {id, name}
+  };
+
+  let uid = 1;
+  for(let i=1;i<=FIELD_COUNT;i++){
+    state.fields.push({
+      id:i, name:'', status:'FREI', // FREI | BEREIT | VORBEREITUNG | LAEUFT
+      prepEnd:null, mainEnd:null, mainTotal:null,
+      elapsedStart:null, // manual count-up
+      flashUntil:0, editing:false, paused:false, pauseRemain:null, warned:false, active:true, lastAnnounceAt:null, coupledWith:null, coupleColor:null, jinglePlayed:false
+    });
+  }
+
+  // ---------- DOM refs ----------
+  const grid = document.getElementById('fieldsGrid');
+  const wlList = document.getElementById('wlList');
+  const clockEl = document.getElementById('clock');
+  const autoModeToggle = document.getElementById('autoModeToggle');
+  const soundBtn = document.getElementById('soundBtn');
+  const prepInput = document.getElementById('prepInput');
+  const autoDurInput = document.getElementById('autoDurInput');
+  const autoDurSet = document.getElementById('autoDurSet');
+  const modeHint = document.getElementById('modeHint');
+
+  const MODE_HINTS = {
+    auto: 'Start drücken → 15s Vorbereitung → Spielzeit läuft runter → Warnansage. Danach: "Feld X ist aus, [Name] bitte auf Feld X" – und die nächste Runde startet von selbst.',
+    manuell: 'Start drücken → 15s Vorbereitung → Spielzeit läuft runter → Warnansage. Danach: "Feld X ist aus, [Name] bitte auf Feld X" – Start für die nächste Runde drückt ihr dann selbst.'
+  };
+
+  // ---------- Speech ----------
+  let voicesCache = [];
+  function loadVoices(){
+    if('speechSynthesis' in window) voicesCache = window.speechSynthesis.getVoices();
+  }
+  if('speechSynthesis' in window){
+    loadVoices();
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+  }
+  function bestVoice(langPrefix){
+    const cand = voicesCache.filter(v=>v.lang && v.lang.toLowerCase().startsWith(langPrefix));
+    if(cand.length===0) return null;
+    const enhanced = cand.find(v=>/enhanced|premium|neural/i.test(v.name));
+    if(enhanced) return enhanced;
+    const preferred = cand.find(v=>/anna|petra|markus|samantha|karen|daniel/i.test(v.name));
+    if(preferred) return preferred;
+    return cand[0];
+  }
+  function speakSeq(items){
+    if(!state.soundOn || !('speechSynthesis' in window)) return;
+    items.forEach(it=>{
+      const u = new SpeechSynthesisUtterance(it.text);
+      u.lang = it.lang; u.rate = state.rate; u.pitch = state.pitch; u.volume = 1;
+      const v = bestVoice(it.lang.slice(0,2).toLowerCase());
+      if(v) u.voice = v;
+      window.speechSynthesis.speak(u);
+    });
+  }
+  function makeTone(ctx, now, freq, start, dur, type, peak){
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, now+start);
+    gain.gain.exponentialRampToValueAtTime(peak, now+start+Math.min(0.02,dur*0.2));
+    gain.gain.exponentialRampToValueAtTime(0.0001, now+start+dur);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now+start);
+    osc.stop(now+start+dur+0.03);
+  }
+
+  const JINGLE_STYLES = {
+    weihnacht: { label:'🔔 Weihnachtsglöckchen', dur: 2.2, play(ctx, now){
+      const freqs = [1568,1760,1976,2093,1760,2093,1568,1976,2349,1760,1568,1976,2093,1760,2349,1976];
+      let t = 0;
+      freqs.forEach((freq,i)=>{
+        makeTone(ctx, now, freq, t, 0.09, 'triangle', 0.16);
+        t += 0.085 + (i%4===0 ? 0.05 : 0.02);
+      });
+      makeTone(ctx, now, 523.25, 0, 1.1, 'sine', 0.13);
+      makeTone(ctx, now, 783.99, 0.02, 1.0, 'sine', 0.09);
+    }},
+    wecker: { label:'⏰ Wecker (Ring-Ring)', dur: 2.6, play(ctx, now){
+      const beepDur=0.13, gap=0.07, freqs=[1000,760];
+      let t=0, i=0;
+      while(t < 2.6){
+        makeTone(ctx, now, freqs[i%2], t, beepDur, 'square', 0.22);
+        t += beepDur+gap; i++;
+      }
+    }},
+    glocke: { label:'🔕 Sanfte Glocke', dur: 1.35, play(ctx, now){
+      makeTone(ctx, now, 523.25, 0,    0.40, 'sine', 0.28);
+      makeTone(ctx, now, 659.25, 0.30, 0.40, 'sine', 0.28);
+      makeTone(ctx, now, 783.99, 0.60, 0.65, 'sine', 0.28);
+    }},
+    xylophon: { label:'🎹 Xylophon', dur: 1.3, play(ctx, now){
+      const freqs = [523.25,587.33,659.25,783.99,880.00,1046.5];
+      let t = 0;
+      freqs.forEach(freq=>{ makeTone(ctx, now, freq, t, 0.16, 'triangle', 0.22); t += 0.11; });
+    }},
+    tuerglocke: { label:'🚪 Türglocke (Ding-Dong)', dur: 2.9, play(ctx, now){
+      makeTone(ctx, now, 659.25, 0,    0.65, 'sine', 0.3);
+      makeTone(ctx, now, 523.25, 0.55, 0.85, 'sine', 0.3);
+      makeTone(ctx, now, 659.25, 1.55, 0.55, 'sine', 0.28);
+      makeTone(ctx, now, 523.25, 2.05, 0.85, 'sine', 0.28);
+    }},
+    retro: { label:'🎮 Retro-Spiel', dur: 0.9, play(ctx, now){
+      const freqs = [392,440,494,523.25,587.33,659.25,783.99,880];
+      let t = 0;
+      freqs.forEach(freq=>{ makeTone(ctx, now, freq, t, 0.08, 'square', 0.16); t += 0.09; });
+    }},
+    kirchenglocke: { label:'⛪ Kirchenglocke', dur: 2.3, play(ctx, now){
+      makeTone(ctx, now, 220, 0,    2.2, 'sine', 0.3);
+      makeTone(ctx, now, 330, 0,    2.0, 'sine', 0.15);
+      makeTone(ctx, now, 440, 0.02, 1.6, 'sine', 0.1);
+    }},
+    fanfare: { label:'🎉 Fanfare', dur: 0.85, play(ctx, now){
+      const freqs = [523.25,659.25,783.99,1046.5];
+      freqs.forEach((freq,i)=>{ makeTone(ctx, now, freq, i*0.05, 0.5, 'triangle', 0.18); });
+    }}
+  };
+
+  function currentJingleDurSec(){
+    return (JINGLE_STYLES[state.jingleStyle] || JINGLE_STYLES.weihnacht).dur;
+  }
+
+  let sharedAudioCtx = null;
+  function getAudioCtx(){
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if(!Ctx) return null;
+    if(!sharedAudioCtx){
+      sharedAudioCtx = new Ctx();
+    }
+    if(sharedAudioCtx.state === 'suspended'){
+      sharedAudioCtx.resume().catch(()=>{});
+    }
+    return sharedAudioCtx;
+  }
+  // Audio-Kontext beim allerersten Tap/Klick entsperren (iOS-Anforderung)
+  ['click','touchstart'].forEach(evt=>{
+    document.addEventListener(evt, function(){
+      try{ getAudioCtx(); }catch(e){ console.warn('Audio unlock error:', e); }
+    }, {once:true, passive:true});
+  });
+
+  function playJingle(styleOverride){
+    if(!state.soundOn && !styleOverride) return;
+    try{
+      const ctx = getAudioCtx();
+      if(!ctx) return;
+      const style = JINGLE_STYLES[styleOverride || state.jingleStyle] || JINGLE_STYLES.weihnacht;
+      const now = ctx.currentTime;
+      style.play(ctx, now);
+    }catch(e){ console.warn('Jingle nicht abspielbar:', e); }
+  }
+  function announceTimeUp(fieldIds){
+    const ids = (Array.isArray(fieldIds) ? fieldIds : [fieldIds]).slice().sort((a,b)=>a-b);
+    const plural = ids.length > 1;
+    const joinList = (arr, sep) => arr.length>1 ? arr.slice(0,-1).join(', ')+' '+sep+' '+arr[arr.length-1] : String(arr[0]);
+    const listDE = joinList(ids, 'und');
+    const listEN = joinList(ids, 'and');
+    const feldWordDE = plural ? 'Felder' : 'Feld';
+    const fieldWordEN = plural ? 'Fields' : 'Field';
+    const pronounDE = plural ? 'eure' : 'deine';
+    speakSeq([
+      {text:`Achtung, ${feldWordDE} ${listDE}, ${pronounDE} Zeit ist ab!`, lang:'de-DE'},
+      {text:`Attention, ${fieldWordEN} ${listEN}, your time is up!`, lang:'en-US'}
+    ]);
+  }
+  function announceFieldDone(fieldId, nextName){
+    const items = [
+      {text:`Feld ${fieldId} ist aus.`, lang:'de-DE'},
+      {text:`Field ${fieldId} is done.`, lang:'en-US'}
+    ];
+    if(nextName){
+      items.push({text:`${nextName}, bitte auf Feld ${fieldId}.`, lang:'de-DE'});
+    }
+    speakSeq(items);
+  }
+
+  // ---------- Helpers ----------
+  function fmt(sec){
+    const neg = sec < 0;
+    sec = Math.round(Math.abs(sec));
+    const m = Math.floor(sec/60), s = sec%60;
+    return (neg?'-':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  }
+  function autoAssignEnabled(){
+    return state.autoMode;
+  }
+  function mainDuration(){
+    return state.autoDurSec;
+  }
+
+  function estimateWaits(){
+    const now = Date.now();
+    const activeFields = state.fields.filter(f=>f.active);
+    if(activeFields.length===0) return state.waitlist.map(()=>null);
+    const dur = mainDuration()*1000;
+    const heap = activeFields.map(f=>{
+      if(f.status==='VORBEREITUNG'){
+        const prepRemain = f.paused ? f.pauseRemain : (f.prepEnd-now);
+        return now + Math.max(0,prepRemain) + dur;
+      } else if(f.status==='LAEUFT'){
+        const remain = f.paused ? f.pauseRemain : (f.mainEnd-now);
+        return now + Math.max(0,remain);
+      } else if(f.status==='BEREIT'){
+        return now + dur;
+      }
+      return now;
+    });
+    return state.waitlist.map(()=>{
+      heap.sort((a,b)=>a-b);
+      const assign = heap[0];
+      heap[0] = assign + dur;
+      return assign;
+    });
+  }
+
+  function popWaitlist(){
+    if(state.waitlist.length===0) return null;
+    return state.waitlist.shift();
+  }
+
+  function announceGroupDone(ids, assignments){
+    const sorted = ids.slice().sort((a,b)=>a-b);
+    const plural = sorted.length > 1;
+    const joinList = (arr, sep) => arr.length>1 ? arr.slice(0,-1).join(', ')+' '+sep+' '+arr[arr.length-1] : String(arr[0]);
+    const listDE = joinList(sorted, 'und');
+    const listEN = joinList(sorted, 'and');
+    const feldWordDE = plural ? 'Felder' : 'Feld';
+    const fieldWordEN = plural ? 'Fields' : 'Field';
+    const verbDE = plural ? 'sind aus' : 'ist aus';
+    const verbEN = plural ? 'are done' : 'is done';
+    const items = [
+      {text:`${feldWordDE} ${listDE} ${verbDE}.`, lang:'de-DE'},
+      {text:`${fieldWordEN} ${listEN} ${verbEN}.`, lang:'en-US'}
+    ];
+    assignments.forEach(a=>{
+      if(a.name) items.push({text:`${a.name}, bitte auf Feld ${a.fieldId}.`, lang:'de-DE'});
+    });
+    speakSeq(items);
+  }
+
+  function finishFieldsBatch(fields){
+    const doneIds = new Set();
+    fields.forEach(f=>{
+      if(doneIds.has(f.id)) return;
+      const groupIds = (f.coupledWith && f.coupledWith.length>1) ? f.coupledWith : [f.id];
+      const groupFields = groupIds.map(id=>state.fields.find(x=>x.id===id)).filter(gf=>gf && fields.includes(gf));
+      groupFields.forEach(gf=>doneIds.add(gf.id));
+
+      const assignments = groupFields.map(gf=>{
+        gf.flashUntil = Date.now() + 4000;
+        gf.lastAnnounceAt = Date.now();
+        gf.prepEnd = null; gf.mainEnd = null; gf.mainTotal = null; gf.warned = false; gf.jinglePlayed = false; gf.coupledWith = null; gf.coupleColor = null;
+        const next = popWaitlist();
+        if(next){
+          gf.name = next.name;
+          gf.status = 'BEREIT';
+          return {fieldId: gf.id, name: next.name, field: gf};
+        }
+        gf.status = gf.name ? 'BEREIT' : 'FREI';
+        return {fieldId: gf.id, name: null, field: gf};
+      });
+
+      announceGroupDone(groupIds, assignments);
+
+      if(state.autoMode){
+        assignments.forEach(a=>{
+          if(!a.name) return;
+          setTimeout(()=>{
+            if(a.field.status==='BEREIT' && a.field.name===a.name){
+              startField(a.field);
+              render();
+            }
+          }, state.autoRestartDelaySec*1000);
+        });
+      }
+    });
+  }
+
+  function startField(f){
+    if(f.status === 'VORBEREITUNG' || f.status === 'LAEUFT') return;
+    f.status = 'VORBEREITUNG';
+    f.prepEnd = Date.now() + state.prepSec*1000;
+    f.paused = false; f.pauseRemain = null; f.warned = false; f.jinglePlayed = false; f.lastAnnounceAt = null;
+  }
+  function togglePause(f){
+    const now = Date.now();
+    if(!f.paused){
+      if(f.status==='VORBEREITUNG'){
+        f.pauseRemain = f.prepEnd - now;
+      } else if(f.status==='LAEUFT'){
+        f.pauseRemain = f.mainEnd - now;
+      }
+      f.paused = true;
+    } else {
+      if(f.status==='VORBEREITUNG'){
+        f.prepEnd = now + f.pauseRemain;
+      } else if(f.status==='LAEUFT'){
+        f.mainEnd = now + f.pauseRemain;
+      }
+      f.paused = false; f.pauseRemain = null;
+    }
+  }
+  function extendField(f){
+    const extendSec = mainDuration();
+    if(f.paused){
+      f.pauseRemain += extendSec*1000;
+    } else if(f.status==='VORBEREITUNG'){
+      f.prepEnd += extendSec*1000;
+    } else if(f.status==='LAEUFT'){
+      f.mainEnd += extendSec*1000;
+      if(f.mainTotal!=null) f.mainTotal += extendSec;
+      f.warned = false; f.jinglePlayed = false;
+    }
+  }
+  function correctField(f, deltaMin){
+    if(f.status!=='LAEUFT') return;
+    const deltaMs = deltaMin*60*1000;
+    if(f.paused){
+      f.pauseRemain = Math.max(0, f.pauseRemain + deltaMs);
+    } else {
+      f.mainEnd += deltaMs;
+    }
+    if(f.mainTotal!=null) f.mainTotal = Math.max(0.1, f.mainTotal + deltaMin*60);
+    f.warned = false; f.jinglePlayed = false;
+  }
+  function toggleActive(f){
+    if(f.active){
+      if(f.status==='VORBEREITUNG'||f.status==='LAEUFT') stopField(f);
+      f.active = false;
+      f.name = '';
+      f.status = 'FREI';
+      f.lastAnnounceAt = null;
+      f.coupledWith = null; f.coupleColor = null;
+    } else {
+      f.active = true;
+      f.status = 'FREI';
+      f.lastAnnounceAt = null;
+    }
+  }
+
+  function toggleCoupleSelect(id){
+    const f = state.fields.find(x=>x.id===id);
+    if(!f || !f.active || (f.status!=='FREI' && f.status!=='BEREIT')) return;
+    if(state.coupleSelection.has(id)) state.coupleSelection.delete(id);
+    else state.coupleSelection.add(id);
+    render();
+  }
+  function clearCoupleSelection(){
+    state.coupleSelection = new Set();
+    render();
+  }
+  function startCoupledGroup(){
+    const ids = Array.from(state.coupleSelection);
+    if(ids.length===0) return;
+    const color = COUPLE_COLORS[state.coupleColorIndex % COUPLE_COLORS.length];
+    state.coupleColorIndex++;
+    ids.forEach(id=>{
+      const f = state.fields.find(x=>x.id===id);
+      if(f && f.active && (f.status==='FREI'||f.status==='BEREIT')){
+        f.coupledWith = ids.slice();
+        f.coupleColor = color;
+        startField(f);
+      }
+    });
+    clearCoupleSelection();
+  }
+  function stopField(f){
+    f.status = f.name ? 'BEREIT' : 'FREI';
+    f.prepEnd = null; f.mainEnd = null; f.mainTotal = null; f.elapsedStart = null;
+    f.paused = false; f.pauseRemain = null; f.warned = false; f.jinglePlayed = false; f.coupledWith = null; f.coupleColor = null;
+  }
+  function resetField(f){
+    f.name=''; f.status='FREI'; f.prepEnd=null; f.mainEnd=null; f.mainTotal=null; f.elapsedStart=null;
+    f.paused = false; f.pauseRemain = null; f.warned = false; f.jinglePlayed = false; f.lastAnnounceAt = null; f.coupledWith = null; f.coupleColor = null;
+  }
+
+  function tick(){
+    const now = Date.now();
+    const justFinished = [];
+    state.fields.forEach(f=>{
+      if(f.paused) return;
+      if(f.status==='VORBEREITUNG' && now >= f.prepEnd){
+        f.status = 'LAEUFT';
+        f.mainTotal = mainDuration();
+        f.mainEnd = now + f.mainTotal*1000;
+        f.warned = false; f.jinglePlayed = false;
+      } else if(f.status==='LAEUFT' && f.mainEnd){
+        const remain = f.mainEnd - now;
+        if(!f.jinglePlayed && remain <= currentJingleDurSec()*1000 && remain > 0){
+          playJingle();
+          const group = (f.coupledWith && f.coupledWith.length>1) ? f.coupledWith : [f.id];
+          group.forEach(gid=>{
+            const gf = state.fields.find(x=>x.id===gid);
+            if(gf) gf.jinglePlayed = true;
+          });
+        }
+        if(remain <= 0){
+          justFinished.push(f);
+        }
+      }
+    });
+    if(justFinished.length) finishFieldsBatch(justFinished);
+    render();
+  }
+
+  // ---------- Actions ----------
+  function skipPrep(f){
+    if(f.status !== 'VORBEREITUNG') return;
+    f.status = 'LAEUFT';
+    f.paused = false; f.pauseRemain = null;
+    f.mainTotal = mainDuration();
+    f.mainEnd = Date.now() + f.mainTotal*1000;
+    f.warned = false; f.jinglePlayed = false;
+  }
+  function onPrimary(id){
+    const f = state.fields.find(x=>x.id===id);
+    if(f.status==='VORBEREITUNG' || f.status==='LAEUFT'){
+      togglePause(f);
+    } else if(state.coupleSelection.size>0 && state.coupleSelection.has(id)){
+      startCoupledGroup();
+    } else {
+      startField(f);
+    }
+    render();
+  }
+  function onSkip(id){
+    const f = state.fields.find(x=>x.id===id);
+    skipPrep(f);
+    render();
+  }
+  function onStop(id){
+    const f = state.fields.find(x=>x.id===id);
+    stopField(f);
+    render();
+  }
+  function onReset(id){
+    const f = state.fields.find(x=>x.id===id);
+    resetField(f);
+    render();
+  }
+  function onExtend(id){
+    const f = state.fields.find(x=>x.id===id);
+    extendField(f);
+    render();
+  }
+  function onCorrect(id, delta){
+    const f = state.fields.find(x=>x.id===id);
+    correctField(f, delta);
+    render();
+  }
+  function onToggleActive(id){
+    const f = state.fields.find(x=>x.id===id);
+    toggleActive(f);
+    render();
+  }
+  function onCardTap(id){
+    if(state.selectedWlIndex===null) return;
+    const f = state.fields.find(x=>x.id===id);
+    if(f.status!=='FREI' && f.status!=='BEREIT') return;
+    const entry = state.waitlist.splice(state.selectedWlIndex,1)[0];
+    if(entry){ f.name = entry.name; f.status='BEREIT'; }
+    state.selectedWlIndex = null;
+    render();
+  }
+  function startEditName(id){
+    state.fields.forEach(f=>f.editing=false);
+    const f = state.fields.find(x=>x.id===id);
+    if(f.status==='VORBEREITUNG' || f.status==='LAEUFT') return;
+    f.editing = true;
+    render();
+    const inp = document.querySelector(`.card[data-id="${id}"] .name-area input`);
+    if(inp){ inp.focus(); inp.select(); }
+  }
+  function commitEditName(id, value){
+    const f = state.fields.find(x=>x.id===id);
+    f.name = value.trim();
+    f.status = f.name ? (f.status==='FREI'?'BEREIT':f.status) : 'FREI';
+    f.editing = false;
+    render();
+  }
+
+  // ---------- Waitlist UI ----------
+  function addWaitlist(name){
+    name = name.trim();
+    if(!name) return;
+    state.waitlist.push({id:uid++, name});
+    render();
+  }
+  function removeWaitlist(idx){
+    state.waitlist.splice(idx,1);
+    if(state.selectedWlIndex===idx) state.selectedWlIndex=null;
+    render();
+  }
+  function moveWaitlist(idx, dir){
+    const j = idx+dir;
+    if(j<0 || j>=state.waitlist.length) return;
+    const tmp = state.waitlist[idx];
+    state.waitlist[idx]=state.waitlist[j];
+    state.waitlist[j]=tmp;
+    render();
+  }
+
+  // ---------- Render ----------
+  function statusLabel(f){
+    if(f.paused) return 'Pause';
+    return {FREI:'Frei', BEREIT:'Bereit', VORBEREITUNG:'Vorbereitung', LAEUFT:'Läuft'}[f.status] || f.status;
+  }
+  function ringColor(status){
+    return {VORBEREITUNG:'#FFA23C', LAEUFT:'#3B9EF2'}[status] || '#2a3a58';
+  }
+
+  function renderField(f){
+    const now = Date.now();
+    let center = '--:--';
+    let pct = 0;
+    let showRing = false;
+
+    if(!f.active){
+      return `
+      <div class="card inactive" data-id="${f.id}">
+        <div class="card-top">
+          <span class="feld-label">FELD ${f.id}</span>
+          <span class="status-pill">Außer Betrieb</span>
+        </div>
+        <div class="inactive-msg">Deaktiviert / gekoppelt</div>
+        <button class="power-btn power-on" data-act="toggleactive" data-id="${f.id}">🔌 Feld aktivieren</button>
+      </div>`;
+    }
+
+    if(f.status==='VORBEREITUNG'){
+      const remain = f.paused ? f.pauseRemain/1000 : (f.prepEnd-now)/1000;
+      center = fmt(remain);
+      pct = 100 - Math.max(0,Math.min(100, (remain/state.prepSec)*100));
+      showRing = true;
+    } else if(f.status==='LAEUFT'){
+      const remain = f.paused ? f.pauseRemain/1000 : (f.mainEnd-now)/1000;
+      center = fmt(remain);
+      pct = 100 - Math.max(0,Math.min(100,(remain/f.mainTotal)*100));
+      showRing = true;
+    } else if(f.status==='BEREIT'){
+      center = fmt(mainDuration());
+    } else {
+      center = '--:--';
+    }
+
+    const overtime = f.status==='LAEUFT' && !f.paused && (f.mainEnd-now) < 0;
+    const flashing = f.flashUntil && now < f.flashUntil;
+    const running = (f.status==='VORBEREITUNG'||f.status==='LAEUFT');
+    const canStart = (f.status==='FREI'||f.status==='BEREIT');
+    const canPrimary = canStart || running;
+    const canStop = running;
+    const primaryLabel = running ? (f.paused ? '▶ Weiter' : '⏸ Pause') : '▶ Start';
+    const primaryClass = !canPrimary ? 'btn-disabled' : (running && !f.paused ? 'btn-pause' : 'btn-start');
+
+    const nameHtml = f.editing
+      ? `<input type="text" value="${escapeAttr(f.name)}" maxlength="24" data-editid="${f.id}">`
+      : (f.name
+          ? `<div class="name-text" data-editid="${f.id}">${escapeHtml(f.name)}</div>`
+          : `<div class="placeholder" data-editid="${f.id}">– Name eingeben –</div>`);
+
+    const ringStyle = showRing ? `--pct:${pct};--ring-color:${ringColor(f.status)};` : '';
+
+    const showReset = (f.status==='FREI'||f.status==='BEREIT') && f.name;
+    const showRepeatIcon = f.status==='LAEUFT';
+    const showRepeatBig = (f.status==='BEREIT' || f.status==='FREI') && f.lastAnnounceAt !== null;
+    const showCoupleIcon = (f.status==='FREI'||f.status==='BEREIT');
+    const isSelectedForCouple = state.coupleSelection.has(f.id);
+    const icons = [];
+    icons.push(`<button class="power-btn" data-act="toggleactive" data-id="${f.id}" title="Feld deaktivieren">⏻</button>`);
+    if(showCoupleIcon) icons.push(`<button class="couple-icon${isSelectedForCouple?' selected':''}" data-act="togglecouple" data-id="${f.id}" title="Zum Koppeln auswählen">🔗</button>`);
+    if(showRepeatIcon) icons.push(`<button class="repeat-x" data-act="repeat" data-id="${f.id}" title="Ansage wiederholen">🔁</button>`);
+    if(showReset) icons.push(`<button class="reset-x" data-act="reset" data-id="${f.id}" title="Zurücksetzen">✕</button>`);
+
+    const partners = (f.coupledWith || []).filter(x=>x!==f.id);
+    const coupledClass = partners.length ? ' coupled' : '';
+    const coupleStyle = (partners.length && f.coupleColor) ? `border-color:${f.coupleColor} !important; box-shadow:0 0 0 1px ${f.coupleColor} inset !important;` : '';
+    const coupleBadge = partners.length ? `<div class="couple-badge" style="color:${f.coupleColor};background:${f.coupleColor}22;border-color:${f.coupleColor};">🔗 mit Feld ${partners.join(', ')}</div>` : '';
+    const selectingClass = isSelectedForCouple ? ' selecting' : '';
+    const justDoneClass = showRepeatBig ? ' justdone' : '';
+
+    return `
+    <div class="card st-${f.status}${flashing?' flash':''}${f.paused?' paused':''}${coupledClass}${selectingClass}${justDoneClass}" data-id="${f.id}" style="${coupleStyle}">
+      <div class="card-icons">${icons.join('')}</div>
+      <div class="card-top">
+        <span class="feld-label">FELD ${f.id}</span>
+        <span class="status-pill">${statusLabel(f)}</span>
+      </div>
+      ${coupleBadge}
+      <div class="ring-wrap">
+        ${showRing ? `<div class="ring" style="${ringStyle}"></div>` : `<div class="ring-flat"></div>`}
+        <div class="timer-num num${overtime?' overtime':''}">${center}</div>
+      </div>
+      <div class="name-area">${nameHtml}</div>
+      <div class="card-actions">
+        <button class="${primaryClass}" data-act="start" data-id="${f.id}" ${canPrimary?'':'disabled'}>${primaryLabel}</button>
+        <button class="${canStop?'btn-stop':'btn-disabled'}" data-act="stop" data-id="${f.id}" ${canStop?'':'disabled'}>■ Stop</button>
+      </div>
+      ${showRepeatBig ? `<button class="btn-repeat-big" data-act="repeat" data-id="${f.id}">🔁 ANSAGE WIEDERHOLEN</button>` : ''}
+      ${f.status==='LAEUFT' ? `
+      <div class="correction-row">
+        <button class="btn-correct" data-act="correct" data-delta="-1" data-id="${f.id}">−1 Min</button>
+        <button class="btn-extend" data-act="extend" data-id="${f.id}">⏱ +${Math.round(mainDuration()/60)} Min</button>
+        <button class="btn-correct" data-act="correct" data-delta="1" data-id="${f.id}">+1 Min</button>
+      </div>` : (f.status==='VORBEREITUNG' ? `<button class="btn-skip" data-act="skip" data-id="${f.id}">⏭ Kind ist schon da – überspringen</button>` : '')}
+    </div>`;
+  }
+
+  function escapeHtml(s){ return s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function escapeAttr(s){ return escapeHtml(s); }
+
+  function render(){
+    try{
+      const side1 = state.fields.filter(f=>f.id<=3);
+      const side2 = state.fields.filter(f=>f.id>=4);
+      grid.innerHTML = `
+        <div>
+          <div class="field-side-label">SEITE 1 · FELD 1–3</div>
+          <div class="side-grid">${side1.map(renderField).join('')}</div>
+        </div>
+        <div>
+          <div class="field-side-label">SEITE 2 · FELD 4–6</div>
+          <div class="side-grid">${side2.map(renderField).join('')}</div>
+        </div>
+      `;
+    }catch(gridErr){
+      grid.innerHTML = '<div style="background:#3a0f14;color:#ff9b9b;padding:16px;border-radius:12px;border:1px solid #6b2323;font-size:.85rem;white-space:pre-wrap;">Fehler beim Anzeigen der Felder:\n'+(gridErr && gridErr.message ? gridErr.message : gridErr)+'\n\nBitte Screenshot an Claude schicken.</div>';
+      console.warn('Grid render error:', gridErr);
+    }
+
+    try{
+      if(state.waitlist.length===0){
+        wlList.innerHTML = `<div class="wl-empty">Warteliste ist leer</div>`;
+      } else {
+        const waits = estimateWaits();
+        const now = Date.now();
+        wlList.innerHTML = state.waitlist.map((w,idx)=>{
+          const assignAt = waits[idx];
+          let waitLabel = '';
+          if(assignAt!==null){
+            const waitMin = Math.max(0, Math.ceil((assignAt-now)/60000));
+            waitLabel = waitMin<=0 ? 'gleich dran' : `~${waitMin} Min`;
+          }
+          return `
+          <div class="wl-row${state.selectedWlIndex===idx?' selected':''}" data-idx="${idx}">
+            <span class="wl-pos">${idx+1}.</span>
+            <span class="wl-name">${escapeHtml(w.name)}</span>
+            ${waitLabel ? `<span class="wl-wait">${waitLabel}</span>` : ''}
+            <button class="wl-btn" data-wlact="up" data-idx="${idx}">↑</button>
+            <button class="wl-btn" data-wlact="down" data-idx="${idx}">↓</button>
+            <button class="wl-btn" data-wlact="del" data-idx="${idx}">✕</button>
+          </div>`;
+        }).join('');
+      }
+    }catch(wlErr){ console.warn('Waitlist render error:', wlErr); }
+
+    try{
+      autoModeToggle.checked = state.autoMode;
+      document.getElementById('toggleLabelManuell').style.opacity = state.autoMode ? .5 : 1;
+      document.getElementById('toggleLabelAuto').style.opacity = state.autoMode ? 1 : .5;
+      modeHint.textContent = MODE_HINTS[state.autoMode ? 'auto' : 'manuell'];
+
+      soundBtn.classList.toggle('on', state.soundOn);
+      soundBtn.classList.toggle('off', !state.soundOn);
+      soundBtn.textContent = state.soundOn ? '🔊' : '🔇';
+
+      const coupleFab = document.getElementById('coupleFab');
+      if(state.coupleSelection.size > 0){
+        coupleFab.style.display = 'flex';
+        document.getElementById('coupleFabCount').textContent = state.coupleSelection.size;
+      } else {
+        coupleFab.style.display = 'none';
+      }
+    }catch(restErr){ console.warn('Render (rest) error:', restErr); }
+  }
+
+  // ---------- Events ----------
+  function safe(fn){
+    return function(){
+      try{ return fn.apply(this, arguments); }
+      catch(e){ console.warn('Handler error:', e); }
+    };
+  }
+  grid.addEventListener('click', e=>{
+    const actBtn = e.target.closest('[data-act]');
+    if(actBtn){
+      const id = Number(actBtn.dataset.id);
+      const act = actBtn.dataset.act;
+      if(act==='start') onPrimary(id);
+      else if(act==='stop') onStop(id);
+      else if(act==='reset') onReset(id);
+      else if(act==='repeat'){
+        const f = state.fields.find(x=>x.id===id);
+        if(f && f.status==='LAEUFT'){
+          const group = (f.coupledWith && f.coupledWith.length>1) ? f.coupledWith : [id];
+          announceTimeUp(group);
+        } else if(f){
+          announceFieldDone(f.id, f.name || null);
+        }
+      }
+      else if(act==='extend') onExtend(id);
+      else if(act==='skip') onSkip(id);
+      else if(act==='correct') onCorrect(id, Number(actBtn.dataset.delta));
+      else if(act==='toggleactive') onToggleActive(id);
+      else if(act==='togglecouple') toggleCoupleSelect(id);
+      e.stopPropagation();
+      return;
+    }
+    const editTarget = e.target.closest('[data-editid]');
+    if(editTarget && editTarget.tagName!=='INPUT'){
+      startEditName(Number(editTarget.dataset.editid));
+      return;
+    }
+    const card = e.target.closest('.card');
+    if(card){ onCardTap(Number(card.dataset.id)); }
+  });
+  grid.addEventListener('keydown', e=>{
+    if(e.target.matches('input[data-editid]') && e.key==='Enter'){
+      commitEditName(Number(e.target.dataset.editid), e.target.value);
+    }
+  });
+  grid.addEventListener('focusout', e=>{
+    if(e.target.matches('input[data-editid]')){
+      commitEditName(Number(e.target.dataset.editid), e.target.value);
+    }
+  });
+
+  wlList.addEventListener('click', e=>{
+    const wlBtn = e.target.closest('[data-wlact]');
+    if(wlBtn){
+      const idx = Number(wlBtn.dataset.idx);
+      const act = wlBtn.dataset.wlact;
+      if(act==='del') removeWaitlist(idx);
+      else if(act==='up') moveWaitlist(idx,-1);
+      else if(act==='down') moveWaitlist(idx,1);
+      e.stopPropagation();
+      return;
+    }
+    const row = e.target.closest('.wl-row');
+    if(row){
+      const idx = Number(row.dataset.idx);
+      state.selectedWlIndex = (state.selectedWlIndex===idx) ? null : idx;
+      render();
+    }
+  });
+
+  document.getElementById('wlAddBtn').addEventListener('click', ()=>{
+    const inp = document.getElementById('wlInput');
+    addWaitlist(inp.value);
+    inp.value=''; inp.focus();
+  });
+  document.getElementById('wlInput').addEventListener('keydown', e=>{
+    if(e.key==='Enter'){
+      addWaitlist(e.target.value);
+      e.target.value='';
+    }
+  });
+
+  autoModeToggle.addEventListener('change', ()=>{
+    state.autoMode = autoModeToggle.checked;
+    render();
+  });
+
+  soundBtn.addEventListener('click', ()=>{
+    state.soundOn = !state.soundOn;
+    if(state.soundOn){
+      speakSeq([{text:'Ton aktiviert.', lang:'de-DE'}]);
+    }
+    render();
+  });
+
+  prepInput.addEventListener('change', ()=>{
+    state.prepSec = Math.max(0, Number(prepInput.value)||0);
+  });
+  autoDurInput.addEventListener('change', ()=>{
+    state.autoDurSec = Math.max(1, Number(autoDurInput.value)||1)*60;
+  });
+  document.getElementById('restartDelayInput').addEventListener('change', e=>{
+    state.autoRestartDelaySec = Math.max(2, Number(e.target.value)||8);
+  });
+
+  const pitchInput = document.getElementById('pitchInput');
+  const rateInput = document.getElementById('rateInput');
+  const pitchVal = document.getElementById('pitchVal');
+  const rateVal = document.getElementById('rateVal');
+  pitchInput.addEventListener('input', ()=>{
+    state.pitch = Number(pitchInput.value);
+    pitchVal.textContent = state.pitch.toFixed(2);
+  });
+  rateInput.addEventListener('input', ()=>{
+    state.rate = Number(rateInput.value);
+    rateVal.textContent = state.rate.toFixed(2);
+  });
+  document.getElementById('testVoiceBtn').addEventListener('click', ()=>{
+    announceTimeUp([3]);
+  });
+  document.getElementById('jingleSelect').addEventListener('change', e=>{
+    state.jingleStyle = e.target.value;
+  });
+  document.getElementById('testJingleBtn').addEventListener('click', ()=>{
+    playJingle(document.getElementById('jingleSelect').value);
+  });
+
+  document.getElementById('coupleFabStart').addEventListener('click', startCoupledGroup);
+  document.getElementById('coupleFabCancel').addEventListener('click', clearCoupleSelection);
+
+  document.getElementById('annNoJump').addEventListener('click', ()=>{
+    speakSeq([
+      {text:'Bitte nicht von Feld zu Feld springen!', lang:'de-DE'},
+      {text:"Please don't jump from field to field!", lang:'en-US'}
+    ]);
+  });
+  document.getElementById('annStay').addEventListener('click', ()=>{
+    speakSeq([
+      {text:'Bitte bleibt auf eurem zugewiesenen Feld!', lang:'de-DE'},
+      {text:'Please stay on your assigned field!', lang:'en-US'}
+    ]);
+  });
+
+  // ---------- Wetter ----------
+  const WEATHER_LAT = 48.237, WEATHER_LON = 16.453;
+  function wIco(c){
+    if(c===0) return '☀️'; if(c<=3) return '⛅'; if(c<=48) return '🌫️';
+    if(c<=57) return '🌦️'; if(c<=67) return '🌧️'; if(c<=77) return '❄️';
+    if(c<=82) return '🌧️'; return '⛈️';
+  }
+  async function fetchWeatherData(){
+    const params = new URLSearchParams({
+      latitude: WEATHER_LAT, longitude: WEATHER_LON,
+      hourly: 'temperature_2m,precipitation_probability,weathercode,windspeed_10m,windgusts_10m',
+      current: 'temperature_2m,weathercode,windspeed_10m,windgusts_10m',
+      timezone: 'Europe/Vienna', forecast_days: 1
+    });
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?'+params);
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return r.json();
+  }
+  async function loadWeather(){
+    try{
+      const data = await fetchWeatherData();
+      const C = data.current, H = data.hourly;
+      const nowH = new Date().getHours();
+
+      document.getElementById('weatherNow').textContent = `${wIco(C.weathercode)} ${Math.round(C.temperature_2m)}°C`;
+
+      let alertText = null;
+      const hoursHtml = [];
+      for(let i=0;i<H.time.length;i++){
+        const h = new Date(H.time[i]).getHours();
+        if(h < nowH) continue;
+        const temp = Math.round(H.temperature_2m[i]);
+        const code = H.weathercode[i];
+        const prob = (H.precipitation_probability && H.precipitation_probability[i]) || 0;
+        const gust = (H.windgusts_10m && H.windgusts_10m[i]) || 0;
+        const wind = (H.windspeed_10m && H.windspeed_10m[i]) || 0;
+        const isRain = prob >= 50;
+        const isStorm = code >= 95 || gust >= 45 || wind >= 35;
+        if(!alertText && (isRain || isStorm)){
+          alertText = isStorm ? `⛈ Sturm/Wind ab ${h}:00 Uhr` : `🌧 Regen ab ${h}:00 Uhr (${prob}%)`;
+        }
+        hoursHtml.push(`<div class="weather-hour${(isRain||isStorm)?' wh-alert':''}">
+          <span class="wh-icon">${wIco(code)}</span>
+          <span class="wh-temp">${temp}°</span>
+          <span>${String(h).padStart(2,'0')}h</span>
+        </div>`);
+      }
+      document.getElementById('weatherHours').innerHTML = hoursHtml.join('');
+
+      const alertEl = document.getElementById('weatherAlert');
+      if(alertText){
+        alertEl.textContent = alertText;
+        alertEl.style.display = 'inline-block';
+      } else {
+        alertEl.style.display = 'none';
+      }
+
+      document.getElementById('weatherBar').style.display = 'flex';
+    } catch(e){
+      console.warn('Wetter nicht verfügbar:', e.message);
+      document.getElementById('weatherNow').textContent = '🌤 Wetter nicht verfügbar (kein Internet?)';
+      document.getElementById('weatherAlert').style.display = 'none';
+      document.getElementById('weatherHours').innerHTML = '';
+      document.getElementById('weatherBar').style.display = 'flex';
+    }
+  }
+
+  // ---------- Clock ----------
+  function updateClock(){
+    const d = new Date();
+    clockEl.textContent = String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  }
+
+  // ---------- Init ----------
+  try{ render(); }catch(e){ console.warn('Init render error:', e); }
+  try{ updateClock(); }catch(e){ console.warn('Init clock error:', e); }
+  try{ loadWeather(); }catch(e){ console.warn('Init weather error:', e); }
+  setInterval(function(){ try{ updateClock(); }catch(e){} }, 5000);
+  setInterval(function(){ try{ loadWeather(); }catch(e){} }, 15*60*1000);
+  setInterval(function(){ try{ tick(); }catch(e){ console.warn('Tick error:', e); } }, 250);
+})();
+</script>
+
+</body>
+</html>
